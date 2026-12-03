@@ -9,6 +9,25 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const defaultHero = { eyebrow: 'Conforto para todos os momentos', title: 'Vista-se de carinho, durma com conforto.', description: 'Peças escolhidas para transformar sua rotina em momentos mais leves e especiais.', buttonText: 'Conhecer coleção', image: 'https://images.unsplash.com/photo-1618354691373-d851c5c3a990?auto=format&fit=crop&w=1000&q=85', imageEyebrow: 'Nova coleção', imageTitle: 'Essência', imageSubtitle: 'Delicadeza em cada detalhe' }
 
+const paymentLabels = {
+  pix: 'Pix', credit_card: 'Cartão de crédito', debit_card: 'Cartão de débito',
+  boleto: 'Boleto bancário', cash: 'Pagamento na entrega', manual: 'Combinar pagamento',
+}
+
+function demoQrDataUrl(seed) {
+  const size = 29
+  let state = [...String(seed)].reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 2166136261)
+  const random = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296 }
+  const cells = Array.from({ length: size }, () => Array.from({ length: size }, () => random() > 0.52))
+  const finder = (startX, startY) => {
+    for (let y = 0; y < 7; y += 1) for (let x = 0; x < 7; x += 1) cells[startY + y][startX + x] = x === 0 || y === 0 || x === 6 || y === 6 || (x >= 2 && x <= 4 && y >= 2 && y <= 4)
+  }
+  finder(0, 0); finder(size - 7, 0); finder(0, size - 7)
+  const modules = cells.flatMap((row, y) => row.map((filled, x) => filled ? `<rect x="${x + 2}" y="${y + 2}" width="1" height="1"/>` : '')).join('')
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size + 4} ${size + 4}"><rect width="100%" height="100%" fill="white"/><g fill="#111">${modules}</g><rect x="8" y="13" width="${size - 12}" height="5" rx="1" fill="white" opacity=".94"/><text x="${(size + 4) / 2}" y="16.6" text-anchor="middle" font-family="Arial" font-size="2.7" font-weight="700" fill="#7a3348">PRÉVIA</text></svg>`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
 function loadSavedCart() {
   try {
     const saved = JSON.parse(localStorage.getItem('giacomoni-cart'))
@@ -107,12 +126,7 @@ function Checkout({ cart, total, onBack, onComplete, account, customerToken }) {
   const [loadingZip, setLoadingZip] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
-  const [pixEnabled, setPixEnabled] = useState(false)
-  const [paymentMethod, setPaymentMethod] = useState('manual')
-
-  useEffect(() => {
-    fetch(`${API_URL}/api/payments/config`).then((response) => response.json()).then((data) => { setPixEnabled(Boolean(data.pixEnabled)); if (data.pixEnabled) setPaymentMethod('pix') }).catch(() => {})
-  }, [])
+  const [paymentMethod, setPaymentMethod] = useState('pix')
 
   function updateField(event) {
     const { name, value } = event.target
@@ -150,7 +164,6 @@ function Checkout({ cart, total, onBack, onComplete, account, customerToken }) {
     if (form.email && !/^\S+@\S+\.\S+$/.test(form.email)) nextErrors.email = 'Informe um e-mail válido.'
     if (form.zipCode.replace(/\D/g, '').length !== 8) nextErrors.zipCode = 'Informe um CEP com 8 números.'
     if (form.phone.replace(/\D/g, '').length < 10) nextErrors.phone = 'Informe um telefone válido.'
-    if (paymentMethod === 'pix' && form.cpf.replace(/\D/g, '').length !== 11) nextErrors.cpf = 'Informe um CPF com 11 números.'
     setErrors(nextErrors)
     return Object.keys(nextErrors).length === 0
   }
@@ -175,7 +188,6 @@ function Checkout({ cart, total, onBack, onComplete, account, customerToken }) {
             productId: item._id, size: item.size, color: item.color, quantity: item.quantity,
           })),
           paymentMethod,
-          payerDocument: paymentMethod === 'pix' ? form.cpf : undefined,
         }),
       })
       const data = await response.json()
@@ -217,10 +229,13 @@ function Checkout({ cart, total, onBack, onComplete, account, customerToken }) {
           <section className="form-section">
             <div className="form-section-title"><span>3</span><div><h2>Pagamento</h2><p>Escolha como deseja finalizar o pedido.</p></div></div>
             <div className="payment-options">
-              <label className={paymentMethod === 'pix' ? 'payment-option selected' : 'payment-option'}><input type="radio" name="paymentMethod" value="pix" checked={paymentMethod === 'pix'} disabled={!pixEnabled} onChange={() => setPaymentMethod('pix')} /><div><strong>Pix</strong><span>{pixEnabled ? 'QR Code e Pix copia e cola. Confirmação automática.' : 'Aguardando ativação da conta Mercado Pago.'}</span></div></label>
-              <label className={paymentMethod === 'manual' ? 'payment-option selected' : 'payment-option'}><input type="radio" name="paymentMethod" value="manual" checked={paymentMethod === 'manual'} onChange={() => setPaymentMethod('manual')} /><div><strong>Combinar pagamento</strong><span>O pedido é registrado sem cobrança online.</span></div></label>
+              <label className={paymentMethod === 'pix' ? 'payment-option selected' : 'payment-option'}><input type="radio" name="paymentMethod" value="pix" checked={paymentMethod === 'pix'} onChange={() => setPaymentMethod('pix')} /><div><strong>Pix</strong><span>O QR Code será gerado após confirmar o pedido.</span></div></label>
+              <label className={paymentMethod === 'credit_card' ? 'payment-option selected' : 'payment-option'}><input type="radio" name="paymentMethod" value="credit_card" checked={paymentMethod === 'credit_card'} onChange={() => setPaymentMethod('credit_card')} /><div><strong>Cartão de crédito</strong><span>Escolha disponível; cobrança online em breve.</span></div></label>
+              <label className={paymentMethod === 'debit_card' ? 'payment-option selected' : 'payment-option'}><input type="radio" name="paymentMethod" value="debit_card" checked={paymentMethod === 'debit_card'} onChange={() => setPaymentMethod('debit_card')} /><div><strong>Cartão de débito</strong><span>Escolha disponível; cobrança online em breve.</span></div></label>
+              <label className={paymentMethod === 'boleto' ? 'payment-option selected' : 'payment-option'}><input type="radio" name="paymentMethod" value="boleto" checked={paymentMethod === 'boleto'} onChange={() => setPaymentMethod('boleto')} /><div><strong>Boleto bancário</strong><span>Registra o pedido sem emitir boleto real.</span></div></label>
+              <label className={paymentMethod === 'cash' ? 'payment-option selected' : 'payment-option'}><input type="radio" name="paymentMethod" value="cash" checked={paymentMethod === 'cash'} onChange={() => setPaymentMethod('cash')} /><div><strong>Pagamento na entrega</strong><span>Opção ilustrativa para combinar com a loja.</span></div></label>
+              <label className={paymentMethod === 'manual' ? 'payment-option selected' : 'payment-option'}><input type="radio" name="paymentMethod" value="manual" checked={paymentMethod === 'manual'} onChange={() => setPaymentMethod('manual')} /><div><strong>Combinar pagamento</strong><span>O pedido é registrado para contato posterior.</span></div></label>
             </div>
-            {paymentMethod === 'pix' && <div className="form-grid payment-document"><label>CPF do pagador<input name="cpf" value={form.cpf} onChange={updateField} inputMode="numeric" placeholder="000.000.000-00" />{errors.cpf && <small>{errors.cpf}</small>}</label></div>}
           </section>
         </div>
 
@@ -229,7 +244,7 @@ function Checkout({ cart, total, onBack, onComplete, account, customerToken }) {
           <div className="review-items">{cart.map((item) => <div className="review-item" key={item.cartId}><img src={item.image} alt="" /><div><strong>{item.name}</strong><span>{item.size} • {item.color} • {item.quantity} un.</span></div><b>{currency.format(item.price * item.quantity)}</b></div>)}</div>
           <div className="review-total"><span>Total</span><strong>{currency.format(total)}</strong></div>
           {submitError && <div className="form-error">{submitError}</div>}
-          <button className="primary-button checkout-submit" disabled={submitting}>{submitting ? 'Finalizando...' : paymentMethod === 'pix' ? 'Gerar Pix' : 'Confirmar pedido'}</button>
+          <button className="primary-button checkout-submit" disabled={submitting}>{submitting ? 'Finalizando...' : 'Confirmar pedido'}</button>
           <small className="privacy-note">Ao confirmar, seus dados serão usados somente para processar e entregar este pedido.</small>
         </aside>
       </form>
@@ -238,24 +253,15 @@ function Checkout({ cart, total, onBack, onComplete, account, customerToken }) {
 }
 
 function OrderSuccess({ order, customer, payment, onContinue }) {
-  const [paymentStatus, setPaymentStatus] = useState(payment?.status || 'not_required')
   const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    if (payment?.method !== 'pix' || !payment?.accessToken || paymentStatus !== 'pending') return undefined
-    const check = async () => {
-      try { const response = await fetch(`${API_URL}/api/payments/pix/${order.id}?token=${encodeURIComponent(payment.accessToken)}`); const data = await response.json(); if (response.ok) setPaymentStatus(data.payment.status) } catch { /* tenta novamente */ }
-    }
-    const interval = setInterval(check, 5000)
-    return () => clearInterval(interval)
-  }, [order.id, payment, paymentStatus])
 
   async function copyPix() {
     await navigator.clipboard.writeText(payment.qrCode)
     setCopied(true); setTimeout(() => setCopied(false), 2500)
   }
 
-  if (payment?.method === 'pix') return <main className="success-page"><div className="success-card pix-card"><span className={paymentStatus === 'approved' ? 'success-icon' : 'pix-icon'}>{paymentStatus === 'approved' ? '✓' : 'PIX'}</span><p className="eyebrow">{paymentStatus === 'approved' ? 'Pagamento aprovado' : 'Aguardando pagamento'}</p><h1>{paymentStatus === 'approved' ? 'Pagamento confirmado!' : 'Pague com Pix'}</h1><p>Pedido <strong>#{String(order.id).slice(-6).toUpperCase()}</strong> no valor de <strong>{currency.format(order.total)}</strong>.</p>{paymentStatus === 'pending' && <><img className="pix-qr" src={`data:image/png;base64,${payment.qrCodeBase64}`} alt="QR Code para pagamento Pix" /><label className="pix-copy">Pix copia e cola<textarea readOnly value={payment.qrCode} /><button className="primary-button" onClick={copyPix}>{copied ? 'Código copiado!' : 'Copiar código Pix'}</button></label><small>O status será atualizado automaticamente após o pagamento. O código vence em aproximadamente 30 minutos.</small></>}{['rejected', 'cancelled', 'refunded'].includes(paymentStatus) && <div className="form-error">Este pagamento não está mais disponível. O pedido foi cancelado.</div>}<button className="secondary-button" onClick={onContinue}>Voltar à loja</button></div></main>
-  return <main className="success-page"><div className="success-card"><span className="success-icon">✓</span><p className="eyebrow">Pedido recebido</p><h1>Obrigada, {customer.name.split(' ')[0]}!</h1><p>Seu pedido <strong>#{String(order.id).slice(-6).toUpperCase()}</strong> foi registrado e está com status <strong>{order.status}</strong>.</p><div className="success-total"><span>Total do pedido</span><strong>{currency.format(order.total)}</strong></div><button className="primary-button" onClick={onContinue}>Continuar comprando</button></div></main>
+  if (payment?.method === 'pix') return <main className="success-page"><div className="success-card pix-card"><span className="pix-icon">PIX</span><p className="eyebrow">Pagamento via Pix</p><h1>Escaneie o QR Code</h1><p>Pedido <strong>#{String(order.id).slice(-6).toUpperCase()}</strong> no valor de <strong>{currency.format(order.total)}</strong>.</p><img className="pix-qr" src={demoQrDataUrl(payment.qrCode || order.id)} alt="QR Code Pix do pedido" /><label className="pix-copy">Pix Copia e Cola<textarea readOnly value={payment.qrCode} /><button className="primary-button" onClick={copyPix}>{copied ? 'Código copiado!' : 'Copiar código'}</button></label><small>QR Code gerado em ambiente de teste; nenhuma cobrança será realizada.</small><button className="secondary-button" onClick={onContinue}>Voltar à loja</button></div></main>
+  return <main className="success-page"><div className="success-card"><span className="success-icon">✓</span><p className="eyebrow">Pedido recebido</p><h1>Obrigada, {customer.name.split(' ')[0]}!</h1><p>Seu pedido <strong>#{String(order.id).slice(-6).toUpperCase()}</strong> foi registrado e está com status <strong>{order.status}</strong>.</p>{payment?.demonstration && <div className="payment-demo-notice"><strong>{paymentLabels[payment.method]}</strong><span>Pagamento online ainda não habilitado; nenhuma cobrança foi realizada.</span></div>}<div className="success-total"><span>Total do pedido</span><strong>{currency.format(order.total)}</strong></div><button className="primary-button" onClick={onContinue}>Continuar comprando</button></div></main>
 }
 
 function App() {

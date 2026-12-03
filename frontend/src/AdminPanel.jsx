@@ -308,7 +308,7 @@ export default function AdminPanel({ onClose }) {
               <td>{new Date(order.createdAt).toLocaleString('pt-BR')}</td>
               <td>{order.items.reduce((sum, item) => sum + item.quantity, 0)}</td>
               <td>{currency.format(order.total)}</td>
-              <td>{order.payment?.method === 'pix' ? `Pix: ${{ pending: 'aguardando', approved: 'aprovado', rejected: 'recusado', cancelled: 'cancelado', refunded: 'estornado' }[order.payment.status] || order.payment.status}` : 'Combinado'}</td>
+              <td>{order.payment?.provider === 'demonstration' ? `${{ pix: 'Pix', credit_card: 'Cartão de crédito', debit_card: 'Cartão de débito', boleto: 'Boleto', cash: 'Na entrega' }[order.payment.method] || 'Pagamento'} (sem cobrança)` : order.payment?.method === 'pix' ? `Pix: ${{ pending: 'aguardando', approved: 'aprovado', rejected: 'recusado', cancelled: 'cancelado', refunded: 'estornado' }[order.payment.status] || order.payment.status}` : 'Combinado'}</td>
               <td><select value={order.status} disabled={['concluído', 'cancelado'].includes(order.status)} onChange={(event) => changeOrderStatus(order._id, event.target.value)}>{(statusOptions[order.status] || [order.status]).map((status) => <option key={status} value={status}>{status.charAt(0).toUpperCase() + status.slice(1)}</option>)}</select></td>
               <td><button onClick={() => setSelectedOrder(order)}><Eye size={15} /> Ver</button></td>
             </tr>)}</tbody>

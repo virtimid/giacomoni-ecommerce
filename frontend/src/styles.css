@@ -170,6 +170,9 @@ h2 { font-size: clamp(32px, 4vw, 48px); }
 .payment-option input { margin-top: 3px; accent-color: var(--wine); }
 .payment-option div { display: flex; flex-direction: column; gap: 5px; }
 .payment-option span { color: #806d72; font-size: 12px; line-height: 1.5; }
+.payment-demo-notice { display: flex; flex-direction: column; gap: 4px; margin: 0 0 16px; padding: 14px 16px; border: 1px solid #e4b95f; background: #fff8e8; color: #684c13; line-height: 1.45; }
+.payment-demo-notice strong { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.payment-demo-notice span { font-size: 13px; }
 .payment-document { margin-top: 18px; }
 .pix-card { width: min(650px, 100%); }
 .pix-icon { display: grid; place-items: center; width: 68px; height: 68px; margin: 0 auto 22px; border-radius: 50%; background: #daf4ee; color: #167b69; font-size: 16px; font-weight: 800; }

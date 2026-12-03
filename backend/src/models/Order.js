@@ -34,7 +34,7 @@ const orderSchema = new mongoose.Schema(
     items: { type: [orderItemSchema], required: true },
     total: { type: Number, required: true, min: 0 },
     payment: {
-      method: { type: String, enum: ['manual', 'pix'], default: 'manual' },
+      method: { type: String, enum: ['pix', 'credit_card', 'debit_card', 'boleto', 'cash', 'manual'], default: 'manual' },
       provider: { type: String, default: '' },
       providerPaymentId: { type: String, default: '' },
       status: { type: String, enum: ['not_required', 'pending', 'approved', 'rejected', 'cancelled', 'refunded'], default: 'not_required' },
